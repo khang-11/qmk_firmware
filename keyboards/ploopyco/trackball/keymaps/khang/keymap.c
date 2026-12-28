@@ -19,7 +19,7 @@
 
 
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
-    [0] = LAYOUT( KC_BTN1, KC_NO, KC_BTN3, KC_BTN2, DRAG_SCROLL ),
+    [0] = LAYOUT( MS_BTN1, KC_NO, MS_BTN3, MS_BTN2, DRAG_SCROLL ),
     [1] = LAYOUT( _______, _______, _______, _______, _______ ),
     [2] = LAYOUT( _______, _______, _______, _______, _______ ),
     [3] = LAYOUT( _______, _______, _______, _______, _______ ),
