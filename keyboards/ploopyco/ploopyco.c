@@ -18,6 +18,7 @@
 
 #include "ploopyco.h"
 #include "analog.h"
+#include "wait.h"
 #include "opt_encoder.h"
 
 // for legacy support
@@ -58,7 +59,7 @@
 #endif
 
 keyboard_config_t keyboard_config;
-uint16_t          dpi_array[] = PLOOPY_DPI_OPTIONS;
+uint16_t dpi_array[] = PLOOPY_DPI_OPTIONS;
 #define DPI_OPTION_SIZE ARRAY_SIZE(dpi_array)
 
 // Trackball State
@@ -70,8 +71,8 @@ float scroll_accumulated_v = 0;
 #ifdef ENCODER_ENABLE
 uint16_t lastScroll        = 0; // Previous confirmed wheel event
 uint16_t lastMidClick      = 0; // Stops scrollwheel from being read if it was pressed
-pin_t    encoder_pins_a[1] = ENCODERS_PAD_A;
-pin_t    encoder_pins_b[1] = ENCODERS_PAD_B;
+pin_t    encoder_pins_a[1] = ENCODER_A_PINS;
+pin_t    encoder_pins_b[1] = ENCODER_B_PINS;
 bool     debug_encoder     = false;
 
 bool encoder_update_kb(uint8_t index, bool clockwise) {
@@ -79,7 +80,7 @@ bool encoder_update_kb(uint8_t index, bool clockwise) {
         return false;
     }
 #    ifdef MOUSEKEY_ENABLE
-    tap_code(clockwise ? KC_WH_U : KC_WH_D);
+    tap_code(clockwise ? MS_WHLU : MS_WHLD);
 #    else
     report_mouse_t mouse_report = pointing_device_get_report();
     mouse_report.v              = clockwise ? 1 : -1;
@@ -127,6 +128,16 @@ void encoder_driver_task(void) {
 }
 #endif
 
+void toggle_drag_scroll(void) {
+    is_drag_scroll ^= 1;
+}
+
+void cycle_dpi(void) {
+    keyboard_config.dpi_config = (keyboard_config.dpi_config + 1) % DPI_OPTION_SIZE;
+    eeconfig_update_kb(keyboard_config.raw);
+    pointing_device_set_cpi(dpi_array[keyboard_config.dpi_config]);
+}
+
 report_mouse_t pointing_device_task_kb(report_mouse_t mouse_report) {
     if (is_drag_scroll) {
         scroll_accumulated_h += (float)mouse_report.x / PLOOPY_DRAGSCROLL_DIVISOR_H;
@@ -152,7 +163,9 @@ report_mouse_t pointing_device_task_kb(report_mouse_t mouse_report) {
         mouse_report.y = 0;
     }
 
-    return pointing_device_task_user(mouse_report);
+    mouse_report = pointing_device_task_user(mouse_report);
+
+    return mouse_report;
 }
 
 bool process_record_kb(uint16_t keycode, keyrecord_t* record) {
@@ -168,22 +181,27 @@ bool process_record_kb(uint16_t keycode, keyrecord_t* record) {
     }
 #endif
 
-    if (!process_record_user(keycode, record)) {
-        return false;
-    }
-
     if (keycode == DPI_CONFIG && record->event.pressed) {
-        keyboard_config.dpi_config = (keyboard_config.dpi_config + 1) % DPI_OPTION_SIZE;
-        eeconfig_update_kb(keyboard_config.raw);
-        pointing_device_set_cpi(dpi_array[keyboard_config.dpi_config]);
+        cycle_dpi();
+        dprintf( "ploopyco.c: cycle_dpi() called, current DPI is %d\n", keyboard_config.dpi_config);
     }
 
+#ifdef PLOOPY_DRAGSCROLL_MOMENTARY
+    if (keycode == DRAG_SCROLL) {
+        is_drag_scroll = record->event.pressed;
+    }
+#else
     if (record->event.pressed) {
         if (keycode == DRAG_SCROLL) {
-            is_drag_scroll ^= 1;
+            toggle_drag_scroll();
         } else {
             is_drag_scroll = false;
         }
+    }
+#endif
+
+    if (!process_record_user(keycode, record)) {
+        return false;
     }
 
     return true;
@@ -191,10 +209,6 @@ bool process_record_kb(uint16_t keycode, keyrecord_t* record) {
 
 // Hardware Setup
 void keyboard_pre_init_kb(void) {
-    // debug_enable  = true;
-    // debug_matrix  = true;
-    // debug_mouse   = true;
-    // debug_encoder = true;
 
     /* Ground all output pins connected to ground. This provides additional
      * pathways to ground. If you're messing with this, know this: driving ANY
@@ -224,6 +238,12 @@ void pointing_device_init_kb(void) {
         eeconfig_init_kb();
     }
     pointing_device_set_cpi(dpi_array[keyboard_config.dpi_config]);
+
+    pointing_device_init_user();
+}
+
+void keyboard_post_init_kb(void) {
+    keyboard_post_init_user();
 }
 
 void eeconfig_init_kb(void) {
