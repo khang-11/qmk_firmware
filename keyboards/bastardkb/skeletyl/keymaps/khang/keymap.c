@@ -61,10 +61,9 @@ bool caps_word_press_user(uint16_t keycode) {
     }
 }
 
-const key_override_t **key_overrides = (const key_override_t *[]){
+const key_override_t *key_overrides[] = {
 	&ko_make_basic(MOD_MASK_SHIFT, MEH_T(KC_COMM), KC_COLON),
-	&ko_make_basic(MOD_MASK_SHIFT, KC_DOT, KC_SEMICOLON),
-	NULL
+	&ko_make_basic(MOD_MASK_SHIFT, KC_DOT, KC_SEMICOLON)
 };
 
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
